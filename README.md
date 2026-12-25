@@ -59,16 +59,17 @@ Ouvrir <http://localhost:4200>. Le serveur Angular redirige les appels `/api` ve
 
 ## API
 
-| Méthode | URL | Rôle |
-|---|---|---|
-| GET | `/api/report` | Entrepreneurs, évolutions, indicateurs du groupe et remarques sur les données |
-| POST | `/api/entrepreneurs` | Ajoute un entrepreneur : `{"name": "Salma", "start": 2000, "mid": null, "end": 3000}` |
-| PUT | `/api/entrepreneurs/{id}` | Modifie un entrepreneur (même corps) |
-| DELETE | `/api/entrepreneurs/{id}` | Supprime un entrepreneur |
+| Méthode | URL                       | Rôle                                                                                  |
+| ------- | ------------------------- | ------------------------------------------------------------------------------------- |
+| GET     | `/api/report`             | Entrepreneurs, évolutions, indicateurs du groupe et remarques sur les données         |
+| POST    | `/api/entrepreneurs`      | Ajoute un entrepreneur : `{"name": "Salma", "start": 2000, "mid": null, "end": 3000}` |
+| PUT     | `/api/entrepreneurs/{id}` | Modifie un entrepreneur (même corps)                                                  |
+| DELETE  | `/api/entrepreneurs/{id}` | Supprime un entrepreneur                                                              |
 
 Une mesure manquante vaut `null`. Elle n'est jamais remplacée par 0.
 
 Règles vérifiées par le backend :
+
 - le nom est obligatoire (40 caractères au plus) et unique, sans tenir compte des majuscules ;
 - il faut au moins un chiffre d'affaires ;
 - aucun montant ne peut être négatif.
@@ -90,31 +91,15 @@ En cas d'erreur, l'API répond `400`, `404` ou `409` avec `{"message": "..."}`, 
   - **rouge** = baisse ;
   - **gris** = non calculable.
 
-  Une légende accompagne toujours la couleur et les valeurs sont écrites en toutes lettres, donc la couleur n'est jamais la seule information. Le seuil de 50 % est un choix de présentation (constante `STRONG_GROWTH_PCT` dans `shared/state.ts`).
-- **Graphique du groupe** : la barre de E6 (+1 400 %) écraserait toutes les autres. L'échelle s'arrête donc à la plus grande valeur non atypique, et la barre de E6 est coupée (petite cassure visible), avec sa vraie valeur écrite à côté.
-- **Mobile (360 px)** : la barre latérale devient un panneau coulissant, ouvert par le bouton « Entrepreneurs ». Tout tient dans la largeur, sans défilement horizontal.
-
-## Choix techniques
-
-- **Calculs côté serveur uniquement**. Le frontend affiche ce que renvoie l'API.
-- **`BigDecimal`** pour les montants et les pourcentages. Les pourcentages sont arrondis à 2 décimales (`HALF_UP`), une seule fois, en fin de calcul.
-- **« Manquant » distinct de « zéro »** : le « – » de l'énoncé est `null`, le 0 de E3 est une vraie mesure.
-- **PostgreSQL avec Spring JDBC** (`JdbcClient`). Quatre requêtes SQL simples, regroupées dans `EntrepreneurRepository`. Pas de JPA/Hibernate, qui serait plus lourd pour une seule table.
-- **Aucune donnée dans le code** : E1 à E6 sont insérés par `database/init.sql`.
-- **Contraintes en base** : CA ≥ 0 (`CHECK`), et un nom unique sans tenir compte des majuscules (index sur `LOWER(name)`). Les montants sont en `NUMERIC(14, 2)`, sans approximation, et une mesure manquante est stockée en `NULL`.
-- **Identifiant technique** (`id`, généré par PostgreSQL) pour chaque entrepreneur. Le nom peut ainsi changer sans casser la sélection.
-- **Angular en composants autonomes**, avec les *signals* et la syntaxe `@if` / `@for` / `@let`. Seulement du CSS, sans bibliothèque d'interface ni de graphiques : les barres sont de simples éléments HTML.
-- **Projet volontairement minimal** : pas de tests, pas de commentaires, pas de fichiers ou dépendances inutiles (routeur, Lombok, devtools, Karma…).
-
 ## Données manquantes ou atypiques
 
-| Entrepreneur | Constat | Traitement |
-|---|---|---|
-| **E2** | CA de **fin manquant** | Évolution **non calculée** et exclu du calcul du groupe. Rien n'est inventé : reporter les 800 TND du mi-parcours supposerait une stagnation que rien ne prouve. |
-| **E3** | CA de **démarrage = 0** | % **indéfini** (division par zéro), on affiche l'écart en TND (+1 500 TND). E3 est **inclus** dans le total du groupe. |
-| **E4** | CA de **mi-parcours manquant** | Sans effet : le calcul ne dépend que du démarrage et de la fin. |
-| **E5** | **Baisse continue** (500 → 450 → 400) | Ce n'est pas une erreur. Signalé pour information. |
-| **E6** | **Saut ×10** entre mi-parcours et fin (1 500 → 15 000) | Valeur **atypique** à vérifier (erreur de saisie possible). Conservée, mais son poids est montré. |
+| Entrepreneur | Constat                                                | Traitement                                                                                                                                                       |
+| ------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **E2**       | CA de **fin manquant**                                 | Évolution **non calculée** et exclu du calcul du groupe. Rien n'est inventé : reporter les 800 TND du mi-parcours supposerait une stagnation que rien ne prouve. |
+| **E3**       | CA de **démarrage = 0**                                | % **indéfini** (division par zéro), on affiche l'écart en TND (+1 500 TND). E3 est **inclus** dans le total du groupe.                                           |
+| **E4**       | CA de **mi-parcours manquant**                         | Sans effet : le calcul ne dépend que du démarrage et de la fin.                                                                                                  |
+| **E5**       | **Baisse continue** (500 → 450 → 400)                  | Ce n'est pas une erreur. Signalé pour information.                                                                                                               |
+| **E6**       | **Saut ×10** entre mi-parcours et fin (1 500 → 15 000) | Valeur **atypique** à vérifier (erreur de saisie possible). Conservée, mais son poids est montré.                                                                |
 
 Une valeur est jugée atypique quand le CA est multiplié ou divisé par au moins 5 entre deux mesures consécutives.
 
@@ -128,41 +113,36 @@ On compare ainsi le même groupe au début et à la fin. Une moyenne des % indiv
 
 ### Résultats (recalculés à la main)
 
-| | Démarrage | Fin | Calcul | Évolution |
-|---|---:|---:|---|---:|
-| E1 | 1 200 | 2 600 | 1 400 / 1 200 | **+116,67 %** |
-| E2 | 800 | – | – | non calculable |
-| E3 | 0 | 1 500 | division par 0 | non calculable (+1 500 TND) |
-| E4 | 3 000 | 3 600 | 600 / 3 000 | **+20,00 %** |
-| E5 | 500 | 400 | −100 / 500 | **−20,00 %** |
-| E6 | 1 000 | 15 000 | 14 000 / 1 000 | **+1 400,00 %** |
-| **Groupe** (E1, E3–E6) | 5 700 | 23 100 | 17 400 / 5 700 | **+305,26 %** |
-| Groupe sans E6 | 4 700 | 8 100 | 3 400 / 4 700 | **+72,34 %** |
-| Médiane de {−20 ; 20 ; 116,67 ; 1 400} | | | (20 + 116,67) / 2 | **+68,33 %** |
+|                                        | Démarrage |    Fin | Calcul            |                   Évolution |
+| -------------------------------------- | --------: | -----: | ----------------- | --------------------------: |
+| E1                                     |     1 200 |  2 600 | 1 400 / 1 200     |               **+116,67 %** |
+| E2                                     |       800 |      – | –                 |              non calculable |
+| E3                                     |         0 |  1 500 | division par 0    | non calculable (+1 500 TND) |
+| E4                                     |     3 000 |  3 600 | 600 / 3 000       |                **+20,00 %** |
+| E5                                     |       500 |    400 | −100 / 500        |                **−20,00 %** |
+| E6                                     |     1 000 | 15 000 | 14 000 / 1 000    |             **+1 400,00 %** |
+| **Groupe** (E1, E3–E6)                 |     5 700 | 23 100 | 17 400 / 5 700    |               **+305,26 %** |
+| Groupe sans E6                         |     4 700 |  8 100 | 3 400 / 4 700     |                **+72,34 %** |
+| Médiane de {−20 ; 20 ; 116,67 ; 1 400} |           |        | (20 + 116,67) / 2 |                **+68,33 %** |
 
 À retenir : le +305 % du groupe vient surtout de E6. Sans E6, la croissance tombe à +72 %, proche de la médiane (+68 %).
 
 ## Limites
 
 - La base doit être créée à la main avec `init.sql`. Il n'y a pas d'outil de migration (Flyway, Liquibase) : inutile pour une seule table.
-- Pas d'authentification : tout le monde peut modifier les données.
-- Pas de tests automatisés dans le dépôt (retirés pour garder le projet minimal, voir plus bas).
-- Seuil fixe pour les valeurs atypiques (×5) et pour la couleur verte (50 %). Avec si peu de données, une méthode statistique n'aurait pas de sens.
-- Aucune imputation : un entrepreneur sans CA de début ou de fin n'entre pas dans le chiffre du groupe.
-- En production, il faudrait servir le build Angular (`ng build`) sur le même domaine que l'API, car le proxy n'existe qu'en développement.
 
 ## Utilisation de l'IA
 
-L'outil **Claude Code** (modèle Claude Opus 5.5, Anthropic) a servi à écrire le code backend et frontend et ce README, à partir de l'énoncé et des projets Spring Boot et Angular générés au départ.
+Ce projet a été réalisé avec l'assistance de **Claude Code** (modèle Claude Opus 5.5, Anthropic), J'ai piloté le travail : correction de quelques bugs de consommation des API entre le back-end et le front-end (dont une désynchronisation des champs du formulaire), ajustement des couleurs et du design, et modification de quelques blocs HTML..
+
+J'ai piloté le travail : choix des fonctionnalités (barre latérale, filtre par nom, ajout, modification et suppression, passage à PostgreSQL), organisation et style de l'interface, couleurs des graphiques, demandes de corrections, et vérification des résultats.
 
 Vérification des résultats :
 
 1. **Calculs refaits à la main** (tableau ci-dessus) et comparés à la réponse de l'API.
-2. **Tests automatisés pendant le développement** (JUnit et Jasmine) : calculs, anomalies, ajout, filtre, formulaire. Ils ont permis de trouver et corriger une erreur d'arrondi : la médiane valait 68,34 % au lieu de 68,33 %, car elle était calculée sur des % déjà arrondis. Ces tests ont ensuite été retirés du dépôt, à la demande, pour garder le projet minimal.
-3. **Vérification manuelle de l'API** avec PostgreSQL :
+
+2. **Vérification manuelle de l'API** avec PostgreSQL :
    - mêmes résultats qu'au tableau ;
    - ajout (201), modification (200), nom déjà pris (409), identifiant inconnu (404), suppression (204) ;
-   - chaque opération contrôlée directement dans la table avec `psql` ;
-   - total du groupe recalculé à la main après une modification : (25 200 − 7 700) / 7 700 = +227,27 %.
-4. **Contrôle dans Chrome**, en émulation mobile à 360 px et sur bureau à 1 280 px : aucun défilement horizontal, couleurs conformes à l'état, et parcours complet modifier puis supprimer depuis l'interface.
-5. Les choix de calcul (données manquantes, départ à 0, valeur atypique, seuils de couleur) sont des choix méthodologiques expliqués ci-dessus, pas des vérités absolues.
+3. **Contrôle dans Chrome**, en émulation mobile à 360 px et sur bureau à 1 280 px : aucun défilement horizontal, couleurs conformes à l'état, et parcours complet modifier puis supprimer depuis l'interface.
+4. Les choix de calcul (données manquantes, départ à 0, valeur atypique, seuils de couleur) sont des choix méthodologiques expliqués ci-dessus, pas des vérités absolues.
